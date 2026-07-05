@@ -67,68 +67,46 @@ function dlWAV(buf,name){
   URL.revokeObjectURL(url);
 }
 
-// ─── Silver Knob ─────────────────────────────────────────────────────────
-function descArc(cx,cy,r,a1,a2){
-  const rad=d=>(d*Math.PI)/180;
-  const s={x:cx+r*Math.cos(rad(a1-90)),y:cy+r*Math.sin(rad(a1-90))};
-  const e={x:cx+r*Math.cos(rad(a2-90)),y:cy+r*Math.sin(rad(a2-90))};
-  return `M ${s.x} ${s.y} A ${r} ${r} 0 ${a2-a1>180?1:0} 1 ${e.x} ${e.y}`;
-}
-
-function Knob({label,value,min,max,step=0.01,onChange,unit="",size=46,color=T.active}){
-  const drag=useRef(false),sY=useRef(0),sV=useRef(0);
+// ─── Touch Slider ─────────────────────────────────────────────────────────
+function Knob({label,value,min,max,step=0.01,onChange,unit="",color=T.active}){
   const norm=(value-min)/(max-min);
-  const angle=-140+norm*280;
-  const r=size/2-5;
-
-  useEffect(()=>{
-    const mv=e=>{
-      if(!drag.current)return;
-      const clientY=e.touches?e.touches[0].clientY:e.clientY;
-      const dy=sY.current-clientY;
-      const nv=Math.min(max,Math.max(min,sV.current+(dy/130)*(max-min)));
-      onChange(Math.round(nv/step)*step);
-    };
-    const up=()=>{drag.current=false;};
-    window.addEventListener("mousemove",mv);
-    window.addEventListener("mouseup",up);
-    window.addEventListener("touchmove",mv,{passive:false});
-    window.addEventListener("touchend",up);
-    return()=>{
-      window.removeEventListener("mousemove",mv);
-      window.removeEventListener("mouseup",up);
-      window.removeEventListener("touchmove",mv);
-      window.removeEventListener("touchend",up);
-    };
-  },[min,max,step,onChange]);
-
-  const down=e=>{
-    drag.current=true;
-    sY.current=e.touches?e.touches[0].clientY:e.clientY;
-    sV.current=value;
-    e.preventDefault();
-  };
-
   const display=unit==="Hz"?Math.round(value):(step<0.1?value.toFixed(2):value.toFixed(1));
-
   return(
-    <div style={{display:"flex",flexDirection:"column",alignItems:"center",gap:4,userSelect:"none"}}>
-      <div onMouseDown={down} onTouchStart={down}
-        style={{width:size,height:size,borderRadius:"50%",cursor:"ns-resize",position:"relative",
-          background:`radial-gradient(circle at 35% 25%, ${T.silverLight}, ${T.silver} 50%, ${T.silverDark})`,
-          border:`2px solid ${T.silverDark}`,
-          boxShadow:`0 2px 6px rgba(0,0,0,0.4), 0 1px 0 rgba(255,255,255,0.6) inset, 0 -1px 0 rgba(0,0,0,0.3) inset`}}>
-        <svg width={size} height={size} style={{position:"absolute",top:0,left:0}}>
-          <path d={descArc(size/2,size/2,r,-140,140)} fill="none" stroke={T.silverDark} strokeWidth="2.5" strokeLinecap="round"/>
-          <path d={descArc(size/2,size/2,r,-140,angle)} fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round"/>
-        </svg>
-        <div style={{width:4,height:4,borderRadius:"50%",background:color,
-          boxShadow:`0 0 4px ${color}`,
-          transform:`rotate(${angle}deg) translateY(-${r-2}px)`,
-          position:"absolute",top:"50%",left:"50%",marginLeft:-2,marginTop:-2}}/>
+    <div style={{display:"flex",flexDirection:"column",gap:5,userSelect:"none",width:"100%"}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+        <div style={{color:T.creamDim,fontSize:9,textTransform:"uppercase",letterSpacing:1}}>{label}</div>
+        <div style={{color:color,fontSize:10,fontFamily:"monospace",fontWeight:700,
+          background:T.gloss,padding:"2px 8px",borderRadius:4,border:`1px solid ${color}40`}}>
+          {display}{unit}
+        </div>
       </div>
-      <div style={{color:T.creamDim,fontSize:8,textTransform:"uppercase",letterSpacing:1,textAlign:"center"}}>{label}</div>
-      <div style={{color:T.cream,fontSize:9,fontFamily:"monospace"}}>{display}{unit}</div>
+      {/* Track */}
+      <div style={{position:"relative",height:28,display:"flex",alignItems:"center"}}>
+        <div style={{position:"absolute",left:0,right:0,height:4,borderRadius:2,
+          background:"#1A1A1A",border:`1px solid #2A2A2A`}}/>
+        <div style={{position:"absolute",left:0,width:`${norm*100}%`,height:4,
+          borderRadius:2,background:`linear-gradient(90deg, ${color}80, ${color})`,
+          boxShadow:`0 0 6px ${color}40`}}/>
+        <input
+          type="range" min={min} max={max} step={step} value={value}
+          onChange={e=>onChange(Number(e.target.value))}
+          style={{
+            position:"absolute",left:0,right:0,width:"100%",
+            opacity:0.001,height:28,cursor:"pointer",
+            WebkitAppearance:"none",margin:0,
+          }}
+        />
+        {/* Thumb */}
+        <div style={{
+          position:"absolute",
+          left:`calc(${norm*100}% - 14px)`,
+          width:28,height:28,borderRadius:"50%",
+          background:`radial-gradient(circle at 35% 30%, ${T.silverLight}, ${T.silver} 60%, ${T.silverDark})`,
+          border:`2px solid ${color}`,
+          boxShadow:`0 2px 6px rgba(0,0,0,0.5), 0 0 8px ${color}30`,
+          pointerEvents:"none",
+        }}/>
+      </div>
     </div>
   );
 }
@@ -1053,23 +1031,23 @@ export default function WildGrooveStudio(){
                 </GlossBtn>
               ))}
             </div>
-            <div style={{display:"flex",gap:16,flexWrap:"wrap",justifyContent:"center"}}>
+            <div style={{display:"flex",flexDirection:"column",gap:10}}>
               <Knob label="Pitch" value={dp.pitch}
                 min={selectedDrum==="kick"?30:selectedDrum==="chh"||selectedDrum==="ohh"?2000:100}
                 max={selectedDrum==="kick"?120:selectedDrum==="chh"||selectedDrum==="ohh"?12000:4000}
                 step={1} onChange={setDP(selectedDrum,"pitch")} unit="Hz"
-                color={DRUM_TRACKS.find(t=>t.id===selectedDrum)?.color} size={50}/>
+                color={DRUM_TRACKS.find(t=>t.id===selectedDrum)?.color}/>
               <Knob label="Decay" value={dp.decay} min={0.02} max={2}
                 onChange={setDP(selectedDrum,"decay")}
-                color={DRUM_TRACKS.find(t=>t.id===selectedDrum)?.color} size={50}/>
+                color={DRUM_TRACKS.find(t=>t.id===selectedDrum)?.color}/>
               <Knob label="Volume" value={dp.volume} min={0} max={1}
-                onChange={setDP(selectedDrum,"volume")} size={50}/>
+                onChange={setDP(selectedDrum,"volume")}/>
               <Knob label="Reverb" value={dp.reverb} min={0} max={0.8}
-                onChange={setDP(selectedDrum,"reverb")} color={T.blue} size={50}/>
+                onChange={setDP(selectedDrum,"reverb")} color={T.blue}/>
               <Knob label="Drive" value={dp.distortion} min={0} max={0.4}
-                onChange={setDP(selectedDrum,"distortion")} color={T.red} size={50}/>
+                onChange={setDP(selectedDrum,"distortion")} color={T.red}/>
               <Knob label="Tune" value={dp.tune} min={-12} max={12} step={0.1}
-                onChange={setDP(selectedDrum,"tune")} size={50} color={T.silver}/>
+                onChange={setDP(selectedDrum,"tune")} color={T.silver}/>
             </div>
           </Panel>
         </div>
@@ -1093,23 +1071,25 @@ export default function WildGrooveStudio(){
                   onClick={()=>setBP("octave")(o)}>{o}</GlossBtn>
               ))}
             </div>
-            <div style={{display:"flex",gap:14,justifyContent:"center",flexWrap:"wrap"}}>
-              <Knob label="Filter" value={bassParams.filterFreq} min={60} max={2000}
-                step={1} onChange={setBP("filterFreq")} unit="Hz" size={50}/>
-              <Knob label="Reso" value={bassParams.filterQ} min={0.1} max={14}
-                onChange={setBP("filterQ")} color={T.silver} size={50}/>
-              <Knob label="Env Amt" value={bassParams.filterEnv} min={0} max={1}
-                onChange={setBP("filterEnv")} color={T.blue} size={50}/>
+            <div style={{display:"flex",flexDirection:"column",gap:10}}>
+              <Knob label="Cutoff" value={bassParams.filterFreq} min={60} max={2000}
+                step={1} onChange={setBP("filterFreq")} unit="Hz" color={T.active}/>
+              <Knob label="Resonance" value={bassParams.filterQ} min={0.1} max={14}
+                onChange={setBP("filterQ")} color={T.silver}/>
+              <Knob label="Filter Env" value={bassParams.filterEnv} min={0} max={1}
+                onChange={setBP("filterEnv")} color={T.blue}/>
               <Knob label="Attack" value={bassParams.attack} min={0.001} max={0.5}
-                onChange={setBP("attack")} size={50}/>
+                onChange={setBP("attack")}/>
               <Knob label="Decay" value={bassParams.decay} min={0.05} max={1.5}
-                onChange={setBP("decay")} size={50}/>
+                onChange={setBP("decay")}/>
+              <Knob label="Sustain" value={bassParams.sustain} min={0} max={1}
+                onChange={setBP("sustain")}/>
               <Knob label="Release" value={bassParams.release} min={0.05} max={3}
-                onChange={setBP("release")} size={50}/>
-              <Knob label="Sub" value={bassParams.subLevel} min={0} max={1}
-                onChange={setBP("subLevel")} color={T.red} size={50}/>
+                onChange={setBP("release")}/>
+              <Knob label="Sub Level" value={bassParams.subLevel} min={0} max={1}
+                onChange={setBP("subLevel")} color={T.red}/>
               <Knob label="Drive" value={bassParams.drive} min={0} max={0.5}
-                onChange={setBP("drive")} color={T.silver} size={50}/>
+                onChange={setBP("drive")} color={T.silver}/>
             </div>
           </Panel>
 
@@ -1193,44 +1173,44 @@ export default function WildGrooveStudio(){
                   {padActive?"■ RELEASE":"▶ HOLD PAD"}
                 </div>
               </div>
-              <div style={{display:"flex",gap:12,flexWrap:"wrap",justifyContent:"center",flex:1}}>
+              <div style={{display:"flex",flexDirection:"column",gap:10,flex:1}}>
+                <Knob label="Cutoff" value={padParams.filterFreq} min={200} max={8000}
+                  step={1} onChange={setPadP("filterFreq")} unit="Hz" color={T.blue}/>
                 <Knob label="Attack" value={padParams.attack} min={0.1} max={4}
-                  onChange={setPadP("attack")} color={T.blue} size={48}/>
+                  onChange={setPadP("attack")} color={T.blue}/>
                 <Knob label="Decay" value={padParams.decay} min={0.1} max={4}
-                  onChange={setPadP("decay")} color={T.blue} size={48}/>
+                  onChange={setPadP("decay")} color={T.blue}/>
                 <Knob label="Sustain" value={padParams.sustain} min={0} max={1}
-                  onChange={setPadP("sustain")} color={T.blue} size={48}/>
+                  onChange={setPadP("sustain")} color={T.blue}/>
                 <Knob label="Release" value={padParams.release} min={0.2} max={8}
-                  onChange={setPadP("release")} color={T.blue} size={48}/>
+                  onChange={setPadP("release")} color={T.blue}/>
                 <Knob label="Detune" value={padParams.detune} min={0} max={50}
-                  onChange={setPadP("detune")} color={T.silver} size={48}/>
-                <Knob label="Filter" value={padParams.filterFreq} min={200} max={8000}
-                  step={1} onChange={setPadP("filterFreq")} unit="Hz" size={48}/>
+                  onChange={setPadP("detune")} color={T.silver}/>
                 <Knob label="Volume" value={padParams.volume} min={0} max={1}
-                  onChange={setPadP("volume")} size={48}/>
+                  onChange={setPadP("volume")}/>
               </div>
             </div>
           </Panel>
 
           {/* Hypnotic Pluck */}
           <Panel title="Hypnotic Pluck — Detuned Square">
-            <div style={{display:"flex",gap:14,justifyContent:"center",flexWrap:"wrap",marginBottom:12}}>
+            <div style={{display:"flex",flexDirection:"column",gap:10,marginBottom:16}}>
+              <Knob label="Cutoff" value={pluckParams.filterFreq} min={100} max={4000}
+                step={1} onChange={setPP("filterFreq")} unit="Hz" color={T.active}/>
+              <Knob label="Filter Env" value={pluckParams.filterEnv} min={0} max={1}
+                onChange={setPP("filterEnv")} color={T.blue}/>
+              <Knob label="Resonance" value={pluckParams.filterQ} min={0.1} max={10}
+                onChange={setPP("filterQ")} color={T.silver}/>
               <Knob label="Attack" value={pluckParams.attack} min={0.001} max={0.5}
-                onChange={setPP("attack")} size={48}/>
+                onChange={setPP("attack")}/>
               <Knob label="Decay" value={pluckParams.decay} min={0.05} max={1.5}
-                onChange={setPP("decay")} size={48}/>
+                onChange={setPP("decay")}/>
               <Knob label="Sustain" value={pluckParams.sustain} min={0} max={1}
-                onChange={setPP("sustain")} size={48}/>
+                onChange={setPP("sustain")}/>
               <Knob label="Release" value={pluckParams.release} min={0.05} max={2}
-                onChange={setPP("release")} size={48}/>
-              <Knob label="Filter" value={pluckParams.filterFreq} min={100} max={4000}
-                step={1} onChange={setPP("filterFreq")} unit="Hz" size={48}/>
-              <Knob label="Env Amt" value={pluckParams.filterEnv} min={0} max={1}
-                onChange={setPP("filterEnv")} color={T.blue} size={48}/>
-              <Knob label="Reso" value={pluckParams.filterQ} min={0.1} max={10}
-                onChange={setPP("filterQ")} color={T.silver} size={48}/>
+                onChange={setPP("release")}/>
               <Knob label="Detune" value={pluckParams.detune} min={0} max={30}
-                onChange={setPP("detune")} color={T.silver} size={48}/>
+                onChange={setPP("detune")} color={T.silver}/>
             </div>
 
             {/* Pluck sequencer */}
